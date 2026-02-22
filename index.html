@@ -1,0 +1,1436 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EZReport (offline) v12</title>
+
+  <!-- Quill -->
+  <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220;
+      --panel:#0f1a30;
+      --panel2:#0c162a;
+      --stroke:rgba(255,255,255,.10);
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.70);
+      --muted2:rgba(255,255,255,.55);
+      --accent:#6ee7ff;
+      --good:#34d399;
+      --warn:#f59e0b;
+      --bad:#fb7185;
+      --shadow:0 12px 28px rgba(0,0,0,.35);
+      --radius:14px;
+      --radius2:18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% 0%, rgba(110,231,255,.10), transparent 55%),
+        radial-gradient(900px 500px at 90% 15%, rgba(52,211,153,.08), transparent 55%),
+        linear-gradient(180deg, var(--bg), #070c16);
+      overflow:hidden;
+    }
+
+    .app{
+      height:100%;
+      display:grid;
+      grid-template-columns: 320px 1fr;
+      gap:12px;
+      padding:12px;
+    }
+
+    .sidebar{
+      background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--stroke);
+      border-radius:var(--radius2);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+      min-width: 260px;
+    }
+    .sb-top{
+      padding:12px 12px 10px;
+      border-bottom:1px solid var(--stroke);
+      background:rgba(255,255,255,.03);
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .brand .title{
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .pill{
+      font-size:12px;
+      padding:4px 10px;
+      border:1px solid var(--stroke);
+      border-radius:999px;
+      color:var(--muted);
+      background:rgba(0,0,0,.15);
+    }
+
+    .sb-actions{
+      margin-top:10px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:8px;
+    }
+    .btn{
+      appearance:none;
+      border:1px solid var(--stroke);
+      background:rgba(255,255,255,.03);
+      color:var(--text);
+      border-radius:12px;
+      padding:9px 10px;
+      font-weight:650;
+      font-size:13px;
+      cursor:pointer;
+      transition:transform .05s ease, background .15s ease, border-color .15s ease;
+      user-select:none;
+      text-align:center;
+      line-height:1.1;
+    }
+    .btn:hover{background:rgba(255,255,255,.06)}
+    .btn:active{transform:translateY(1px)}
+    .btn[disabled]{opacity:.45; cursor:not-allowed}
+    .btn.primary{border-color:rgba(110,231,255,.35); background:rgba(110,231,255,.10)}
+    .btn.good{border-color:rgba(52,211,153,.35); background:rgba(52,211,153,.10)}
+    .btn.warn{border-color:rgba(245,158,11,.40); background:rgba(245,158,11,.10)}
+    .btn.bad{border-color:rgba(251,113,133,.35); background:rgba(251,113,133,.10)}
+    .btn.small{padding:7px 10px; font-size:12px; border-radius:11px}
+
+    .sb-meta{
+      margin-top:10px;
+      display:flex;
+      gap:8px;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .sb-meta .hint{color:var(--muted2); font-size:12px; line-height:1.25}
+    .toggle{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:7px 10px;
+      border:1px solid var(--stroke);
+      border-radius:999px;
+      background:rgba(0,0,0,.10);
+      cursor:pointer;
+      user-select:none;
+      font-size:12px;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:50%;
+      background:rgba(255,255,255,.25);
+      box-shadow: 0 0 0 3px rgba(255,255,255,.08) inset;
+    }
+    .dot.on{background:rgba(245,158,11,.95); box-shadow: 0 0 0 3px rgba(245,158,11,.20) inset}
+
+    .sb-search{
+      padding:10px 12px;
+      border-bottom:1px solid var(--stroke);
+    }
+    .search{
+      width:100%;
+      border:1px solid var(--stroke);
+      background:rgba(0,0,0,.18);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      outline:none;
+      font-size:13px;
+    }
+    .search::placeholder{color:rgba(255,255,255,.45)}
+    .tree{
+      padding:10px 8px 14px;
+      overflow:auto;
+      flex:1;
+    }
+    .node{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      border-radius:12px;
+      cursor:pointer;
+      user-select:none;
+      border:1px solid transparent;
+      margin:2px 4px;
+    }
+    .node:hover{background:rgba(255,255,255,.04)}
+    .node.active{
+      background:rgba(110,231,255,.10);
+      border-color:rgba(110,231,255,.25);
+    }
+    .icon{
+      width:18px;
+      text-align:center;
+      opacity:.92;
+      font-family: var(--mono);
+    }
+    .label{
+      flex:1;
+      min-width:0;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      font-size:13px;
+    }
+    .badge{
+      font-size:11px;
+      padding:3px 7px;
+      border-radius:999px;
+      border:1px solid var(--stroke);
+      color:var(--muted2);
+      background:rgba(0,0,0,.12);
+    }
+    .indent{margin-left:18px}
+    .sb-bottom{
+      border-top:1px solid var(--stroke);
+      padding:10px 12px;
+      display:flex;
+      gap:8px;
+      align-items:center;
+      justify-content:space-between;
+      background:rgba(255,255,255,.02);
+    }
+
+    .main{
+      background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--stroke);
+      border-radius:var(--radius2);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+      min-width: 520px;
+    }
+
+    .topbar{
+      padding:10px 12px;
+      border-bottom:1px solid var(--stroke);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background:rgba(255,255,255,.03);
+    }
+    .topbar .left{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+      min-width:0;
+    }
+    .topbar .left .h1{
+      font-weight:800;
+      font-size:14px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .topbar .left .sub{
+      color:var(--muted2);
+      font-size:12px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .topbar .right{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .editor-wrap{
+      padding:12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      flex:1;
+      overflow:hidden;
+    }
+
+    /* Quill overrides */
+    .ql-toolbar.ql-snow{
+      border:1px solid var(--stroke) !important;
+      border-radius:14px;
+      background:rgba(0,0,0,.12);
+    }
+    .ql-container.ql-snow{
+      border:1px solid var(--stroke) !important;
+      border-radius:14px;
+      overflow:hidden;
+      background:rgba(0,0,0,.10);
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      min-height: 360px;
+    }
+    .ql-editor{
+      font-size:15px;
+      line-height:1.55;
+      color:var(--text);
+    }
+    .ql-snow .ql-stroke{stroke: rgba(255,255,255,.86) !important;}
+    .ql-snow .ql-fill{fill: rgba(255,255,255,.86) !important;}
+    .ql-snow .ql-picker{color: rgba(255,255,255,.90) !important;}
+    .ql-snow .ql-picker-options{
+      background: #0b152a !important;
+      border-color: rgba(255,255,255,.18) !important;
+    }
+    .ql-snow .ql-tooltip{
+      background:#0b152a !important;
+      border-color: rgba(255,255,255,.18) !important;
+      color: var(--text) !important;
+    }
+
+    /* Ensure custom case-transform buttons stay readable on dark toolbar */
+    .ql-toolbar .ql-upper span,
+    .ql-toolbar .ql-lower span,
+    .ql-toolbar .ql-cap span{
+      color:#fff !important;
+    }
+
+    /* Show numeric labels for custom px font sizes in the Quill size picker */
+    .ql-snow .ql-picker.ql-size .ql-picker-label::before,
+    .ql-snow .ql-picker.ql-size .ql-picker-item::before{
+      content: attr(data-value) !important;
+    }
+    .ql-snow .ql-picker.ql-size .ql-picker-label[data-value]::before{
+      content: attr(data-value) !important;
+    }
+
+    .ql-snow .ql-picker.ql-size .ql-picker-label:not([data-value])::before{
+      content: "normal" !important;
+    }
+    .ql-snow .ql-picker.ql-size .ql-picker-item:not([data-value])::before{
+      content: "normal" !important;
+    }
+
+    .status{
+      padding:8px 12px 12px;
+      color:var(--muted2);
+      font-size:12px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      border-top:1px solid var(--stroke);
+      background:rgba(0,0,0,.10);
+    }
+    .status .left{display:flex; gap:10px; align-items:center; min-width:0;}
+    .kbd{
+      font-family:var(--mono);
+      font-size:11px;
+      padding:2px 7px;
+      border-radius:8px;
+      border:1px solid var(--stroke);
+      background:rgba(255,255,255,.04);
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom:14px;
+      transform:translateX(-50%);
+      background:rgba(10,15,28,.95);
+      border:1px solid rgba(255,255,255,.16);
+      border-radius:14px;
+      padding:10px 12px;
+      box-shadow:var(--shadow);
+      color:var(--text);
+      font-size:13px;
+      max-width:min(720px, calc(100% - 24px));
+      display:none;
+      z-index:9999;
+    }
+    .toast.show{display:block; animation: pop .18s ease}
+    @keyframes pop{
+      from{transform:translateX(-50%) translateY(6px); opacity:.0}
+      to{transform:translateX(-50%) translateY(0); opacity:1}
+    }
+
+    .modal-backdrop{
+      position:fixed; inset:0;
+      background:rgba(0,0,0,.55);
+      display:none;
+      z-index:9998;
+      padding:16px;
+    }
+    .modal-backdrop.show{display:flex; align-items:center; justify-content:center;}
+    .modal{
+      width:min(720px, 100%);
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.16);
+      border-radius:18px;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .modal .hd{
+      padding:12px 12px 10px;
+      border-bottom:1px solid rgba(255,255,255,.14);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background:rgba(0,0,0,.18);
+    }
+    .modal .hd .t{font-weight:800; font-size:14px;}
+    .modal .bd{padding:12px;}
+    .modal textarea, .modal input, .modal select{
+      width:100%;
+      border:1px solid rgba(255,255,255,.16);
+      background:rgba(0,0,0,.18);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      outline:none;
+      font-size:13px;
+      font-family:var(--sans);
+    }
+    .modal textarea{min-height:200px; resize:vertical; line-height:1.4}
+    .row{display:grid; grid-template-columns: 1fr 1fr; gap:10px;}
+    .row3{display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;}
+    .help{color:var(--muted2); font-size:12px; margin-top:8px; line-height:1.35}
+  
+/* Quill toolbar visibility on dark UI */
+.ql-toolbar.ql-snow { border: 1px solid rgba(255,255,255,0.12); }
+.ql-toolbar.ql-snow .ql-stroke { stroke: #ffffff !important; }
+.ql-toolbar.ql-snow .ql-fill, .ql-toolbar.ql-snow .ql-stroke.ql-fill { fill: #ffffff !important; }
+.ql-toolbar.ql-snow .ql-picker { color: #ffffff !important; }
+.ql-toolbar.ql-snow .ql-picker-options { background: rgba(10,18,32,0.98); border: 1px solid rgba(255,255,255,0.14); }
+.ql-toolbar.ql-snow .ql-picker-options .ql-picker-item { color: #ffffff !important; }
+#toolbar .ql-formats button.ql-upper,
+#toolbar .ql-formats button.ql-lower,
+#toolbar .ql-formats button.ql-sentence {
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+/* Font labels (Quill needs this for custom font names) */
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="sans-serif"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="sans-serif"]::before { content: "Sans"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="serif"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="serif"]::before { content: "Serif"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="monospace"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="monospace"]::before { content: "Mono"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="arial"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="arial"]::before { content: "Arial"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="times-new-roman"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="times-new-roman"]::before { content: "Times"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="courier-new"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="courier-new"]::before { content: "Courier"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="georgia"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="georgia"]::before { content: "Georgia"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="trebuchet-ms"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="trebuchet-ms"]::before { content: "Trebuchet"; }
+
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="verdana"]::before,
+.ql-snow .ql-picker.ql-font .ql-picker-item[data-value="verdana"]::before { content: "Verdana"; }
+
+/* Size labels (otherwise Quill shows "Normal" for every item) */
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="10px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="10px"]::before { content: "10"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="11px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="11px"]::before { content: "11"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="12px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="12px"]::before { content: "12"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="14px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="14px"]::before { content: "14"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="16px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="16px"]::before { content: "16"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="18px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="18px"]::before { content: "18"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="20px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="20px"]::before { content: "20"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="22px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="22px"]::before { content: "22"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="24px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="24px"]::before { content: "24"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="28px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="28px"]::before { content: "28"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="32px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="32px"]::before { content: "32"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="36px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="36px"]::before { content: "36"; }
+
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="48px"]::before,
+.ql-snow .ql-picker.ql-size .ql-picker-item[data-value="48px"]::before { content: "48"; }
+
+
+
+/* Apply font-family for custom font values */
+.ql-font-sans-serif { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+.ql-font-serif { font-family: Georgia, "Times New Roman", Times, serif; }
+.ql-font-monospace { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+.ql-font-arial { font-family: Arial, Helvetica, sans-serif; }
+.ql-font-times-new-roman { font-family: "Times New Roman", Times, serif; }
+.ql-font-courier-new { font-family: "Courier New", Courier, monospace; }
+.ql-font-georgia { font-family: Georgia, serif; }
+.ql-font-trebuchet-ms { font-family: "Trebuchet MS", Trebuchet, sans-serif; }
+.ql-font-verdana { font-family: Verdana, Geneva, sans-serif; }
+
+</style>
+</head>
+
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sb-top">
+      <div class="brand">
+        <div class="title">EZReport</div>
+        <div class="pill">offline v9</div>
+      </div>
+
+      <div class="sb-actions">
+        <button class="btn" id="btnNewFolder">+ Pasta</button>
+        <button class="btn" id="btnNewTemplate">+ Modelo</button>
+        <button class="btn warn" id="btnRename" disabled>Renomear</button>
+        <button class="btn bad" id="btnDelete" disabled>Apagar</button>
+      </div>
+
+      <div class="sb-meta">
+        <div class="hint" id="sbHint">Selecione um modelo para usar no editor.</div>
+        <div class="toggle" id="toggleEditTemplate" title="Editar apenas modelos do repositório (não trava o editor)">
+          <span class="dot" id="editDot"></span>
+          <span id="editLbl">Editar modelo</span>
+        </div>
+      </div>
+
+      <div style="margin-top:8px; display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <button class="btn good" id="btnSaveTemplate" disabled>Salvar modelo</button>
+        <button class="btn" id="btnSettings">Configurações</button>
+      </div>
+    </div>
+
+    <div class="sb-search">
+      <input class="search" id="search" placeholder="Buscar no repositório..." />
+    </div>
+
+    <div class="tree" id="tree"></div>
+
+    <div class="sb-bottom">
+      <button class="btn small" id="btnExportRepo">Exportar repo</button>
+      <button class="btn small bad" id="btnResetRepo">Zerar repo</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="left">
+        <div class="h1" id="activeTitle">Editor</div>
+        <div class="sub" id="activeSub">Sem modelo selecionado</div>
+      </div>
+      <div class="right">
+        <button class="btn small" id="btnCopyEditor">Copiar editor</button>
+<button class="btn small" id="btnCopyPrompt">Copiar prompt</button>
+        <button class="btn small primary" id="btnOpenChatGPT">Abrir ChatGPT</button>
+<button class="btn small warn" id="btnDictation">Ditado (API)</button>
+      </div>
+    </div>
+
+    <div class="editor-wrap">
+      <div id="toolbar"></div>
+      <div id="editor"></div>
+    </div>
+
+    <div class="status">
+      <div class="left">
+        <span class="kbd">Ctrl/Cmd + S</span><span id="statusSave">Salvar modelo (quando em modo edição)</span>
+        <span class="kbd">Ctrl/Cmd + Shift + C</span><span>Copiar tudo</span>
+      </div>
+      <div class="right" id="statusRight">Pronto.</div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Modal: Import response -->
+<div class="modal-backdrop" id="modalImport">
+  <div class="modal">
+    <div class="hd">
+      <div class="t">Importar resposta do ChatGPT</div>
+      <button class="btn small" data-close="modalImport">Fechar</button>
+    </div>
+    <div class="bd">
+      <textarea id="importText" placeholder="Cole aqui o laudo que o ChatGPT devolveu..."></textarea>
+      <div style="margin-top:10px; display:flex; gap:10px; justify-content:flex-end;">
+        <button class="btn" data-close="modalImport">Cancelar</button>
+        <button class="btn good" id="btnDoImport">Importar para o editor</button>
+      </div>
+      <div class="help">Por limitações do navegador, uma página externa (ChatGPT) não consegue “voltar” automaticamente o texto para este arquivo offline. Aqui é o jeito mais confiável: copiar lá e colar aqui.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Settings -->
+<div class="modal-backdrop" id="modalSettings">
+  <div class="modal">
+    <div class="hd">
+      <div class="t">Configurações</div>
+      <button class="btn small" data-close="modalSettings">Fechar</button>
+    </div>
+    <div class="bd">
+      <div class="row">
+        <div>
+          <label style="font-size:12px; color:var(--muted2);">Modelo (API) *</label>
+          <input id="apiModel" placeholder="ex.: gpt-5" />
+        </div>
+        <div>
+          <label style="font-size:12px; color:var(--muted2);">Chave da API (NÃO recomendado em arquivo local)</label>
+          <input id="apiKey" placeholder="sk-..." />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <div>
+          <label style="font-size:12px; color:var(--muted2);">Prompt padrão (você pode editar)</label>
+          <textarea id="promptTemplate" style="min-height:160px;"></textarea>
+        </div>
+        <div>
+          <label style="font-size:12px; color:var(--muted2);">Modo do botão “Ditado (API)”</label>
+          <select id="dictationMode">
+            <option value="copy">Somente ditar e copiar prompt</option>
+            <option value="chatgpt">Ditar e abrir ChatGPT</option>
+            <option value="api">Ditar e tentar enviar para API</option>
+          </select>
+          <div class="help">
+            *Chamadas diretas do navegador para a API podem falhar por CORS e expõem a chave. Para produção, o ideal é um backend/proxy.
+          </div>
+          <div style="margin-top:10px; display:flex; gap:10px; justify-content:flex-end;">
+            <button class="btn" id="btnCancelSettings" data-close="modalSettings">Cancelar</button>
+            <button class="btn good" id="btnSaveSettings">Salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Utilities ----------
+  const $ = (id) => document.getElementById(id);
+  const toastEl = $("toast");
+  let toastTimer = null;
+  function toast(msg, kind=""){
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    if(kind){
+      toastEl.style.borderColor = kind==="good" ? "rgba(52,211,153,.35)" :
+                                 kind==="bad" ? "rgba(251,113,133,.35)" :
+                                 kind==="warn"? "rgba(245,158,11,.40)" :
+                                 "rgba(255,255,255,.16)";
+    } else {
+      toastEl.style.borderColor = "rgba(255,255,255,.16)";
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+  }
+  function uid(){ return Math.random().toString(16).slice(2) + Date.now().toString(16); }
+  function safeText(s){ return (s ?? "").toString().trim(); }
+
+  // ---------- Storage ----------
+  const LS_KEY_REPO = "ezr_repo_v9";
+  const LS_KEY_STATE = "ezr_state_v9";
+  const LS_KEY_SETTINGS = "ezr_settings_v9";
+
+  const defaultRepo = () => ({
+    root: {
+      id: "root",
+      type: "folder",
+      name: "Modelos",
+      children: [
+        { id: "folder_us", type: "folder", name: "Ultrassom", children: [
+          { id: "tpl_mamas", type: "file", name: "US Mamas (normal)", content:
+`ULTRASSONOGRAFIA DAS MAMAS
+RELATÓRIO:
+
+O exame sonográfico das mamas realizado com transdutor de 7,5 MHz de foco dinâmico evidenciou:
+Pele e subcutâneo íntegros.
+Mamas simétricas, sem retrações.
+Parênquima mamário com ecotextura normal para a faixa etária.
+Não há evidências de formações císticas ou nódulos.
+Camada adiposa retromamária sem anormalidades.
+Ausência de alterações sonográficas nas regiões axilares.
+
+IMPRESSÃO DIAGNÓSTICA:
+Exame de aspecto normal.
+BIRADS I`
+          }
+        ]},
+        { id: "folder_tc", type: "folder", name: "Tomografia", children: [
+          { id: "tpl_tc_torax", type: "file", name: "TC Tórax (normal)", content:
+`TOMOGRAFIA COMPUTADORIZADA DO TÓRAX
+TÉCNICA:
+Exame realizado através de aquisição volumétrica axial do tórax, com cortes em alta resolução e posterior reconstrução no plano coronal.
+
+RELATÓRIO:
+
+Planos musculares e subcutâneos da parede torácica de aspecto conservado.
+Parênquima pulmonar com morfologia, vasculatura e atenuação normais, sem evidência de opacidades ou massas.
+Ausência de derrame ou espessamento pleural.
+Traqueia e brônquios-fontes livres e com calibres dentro dos limites da normalidade.
+Estruturas mediastinais com morfologia e coeficientes de atenuação normais.
+Ausência de linfonodomegalias ou de lesões expansivas mediastinais.
+Estruturas ósseas com morfologia e coeficientes de atenuação normais.
+
+IMPRESSÃO DIAGNÓSTICA:
+Tomografia computadorizada do tórax sem alterações.`
+          }
+        ]}
+      ]
+    }
+  });
+
+  function loadRepo(){
+    try{
+      const raw = localStorage.getItem(LS_KEY_REPO);
+      if(!raw) return defaultRepo();
+      const obj = JSON.parse(raw);
+      if(!obj?.root?.children) return defaultRepo();
+      return obj;
+    }catch(e){
+      return defaultRepo();
+    }
+  }
+  function saveRepo(){ localStorage.setItem(LS_KEY_REPO, JSON.stringify(repo)); }
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(LS_KEY_STATE);
+      if(!raw) return {};
+      return JSON.parse(raw) || {};
+    }catch(e){ return {}; }
+  }
+  function saveState(){ localStorage.setItem(LS_KEY_STATE, JSON.stringify(state)); }
+
+  function loadSettings(){
+    const def = {
+      apiModel: "gpt-5",
+      apiKey: "",
+      dictationMode: "copy",
+      promptTemplate:
+`Você é um radiologista. Sua tarefa é ADAPTAR o laudo ditado para o MODELO selecionado, mantendo:
+- A MESMA ordem de parágrafos do modelo
+- A mesma formatação básica (títulos e quebras de linha)
+- As mesmas instruções presentes no modelo (substituições/regras), se houver
+- Sem comentários antes ou depois do laudo
+
+Entrada:
+1) MODELO (texto abaixo)
+2) DITADO (texto abaixo)
+
+Saída:
+- Devolva APENAS o laudo final (sem explicações).`
+    };
+    try{
+      const raw = localStorage.getItem(LS_KEY_SETTINGS);
+      if(!raw) return def;
+      return { ...def, ...(JSON.parse(raw) || {}) };
+    }catch(e){ return def; }
+  }
+  function saveSettings(){ localStorage.setItem(LS_KEY_SETTINGS, JSON.stringify(settings)); }
+
+  // ---------- Repo helpers ----------
+  function walk(node, fn, parent=null){
+    fn(node, parent);
+    if(node.type==="folder"){
+      (node.children||[]).forEach(ch => walk(ch, fn, node));
+    }
+  }
+  function findById(id){
+    let found=null, parent=null;
+    walk(repo.root, (n,p)=>{ if(n.id===id){found=n; parent=p;} });
+    return {found, parent};
+  }
+  function isFolder(id){ return findById(id).found?.type==="folder"; }
+  function listAll(){
+    const arr=[];
+    walk(repo.root, (n,p)=>{ if(n.id!=="root") arr.push({n,p}); });
+    return arr;
+  }
+
+  // ---------- App State ----------
+  let repo = loadRepo();
+  let state = loadState();
+  let settings = loadSettings();
+
+  let selectedId = state.selectedId || null;
+  let editTemplateMode = !!state.editTemplateMode;
+
+  // ---------- Quill ----------
+  const SizeStyle = Quill.import('attributors/style/size');
+SizeStyle.whitelist = ['8px','9px','10px','11px','12px','14px','16px','18px','20px','22px','24px','28px','32px','36px','48px','60px','72px'];
+Quill.register(SizeStyle, true);
+
+const toolbarOptions = [
+    [{ 'font': [] }, { 'size': ['8px','9px','10px','11px','12px','14px','16px','18px','20px','22px','24px','28px','32px','36px','48px','60px','72px'] }],
+    [{ 'header': [1, 2, 3, 4, false] }],
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ 'color': [] }, { 'background': [] }],
+    [{ 'align': [] }],
+    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+    [{ 'indent': '-1'}, { 'indent': '+1' }],
+    ['blockquote', 'code-block'],
+    ['link'],
+    ['clean'],
+    // custom handlers (we'll map below)
+    ['upper', 'lower', 'cap']
+  ];
+
+  const icons = Quill.import('ui/icons');
+  icons['upper'] = '<span style="font-weight:800; font-size:12px;">AA</span>';
+  icons['lower'] = '<span style="font-weight:800; font-size:12px;">aa</span>';
+  icons['cap']   = '<span style="font-weight:800; font-size:12px;">Aa</span>';
+
+  const quill = new Quill('#editor', {
+    theme: 'snow',
+    modules: {
+      toolbar: {
+        container: toolbarOptions,
+        handlers: {
+          upper: () => transformSelection('upper'),
+          lower: () => transformSelection('lower'),
+          cap:   () => transformSelection('cap'),
+        }
+      }
+    }
+  });
+  // mount toolbar into our div
+  const qToolbar = document.querySelector(".ql-toolbar");
+  $("toolbar").appendChild(qToolbar);
+
+  function getEditorTextPlain(){
+    // quill.getText() always ends with newline
+    return quill.getText().replace(/\n$/, '');
+  }
+  function setEditorPlainText(text){
+    quill.setText(text || "");
+  }
+  function setEditorFromTemplateContent(content){
+    // preserve line breaks in a predictable way
+    setEditorPlainText(content || "");
+    quill.setSelection(0,0);
+  }
+
+  // Copy: write both html + plain when possible
+  async function copyAllToClipboard(){
+    const plain = getEditorTextPlain();
+    const html = quill.root.innerHTML;
+    try{
+      if(navigator.clipboard && window.ClipboardItem){
+        const item = new ClipboardItem({
+          "text/plain": new Blob([plain], {type:"text/plain"}),
+          "text/html": new Blob([html], {type:"text/html"})
+        });
+        await navigator.clipboard.write([item]);
+      }else if(navigator.clipboard){
+        await navigator.clipboard.writeText(plain);
+      }else{
+        // fallback
+        const ta=document.createElement("textarea");
+        ta.value=plain;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+      toast("Copiado.", "good");
+    }catch(e){
+      toast("Não consegui copiar automaticamente. Use Ctrl/Cmd+C.", "warn");
+    }
+  }
+
+  function transformSelection(kind){
+    const range = quill.getSelection();
+    if(!range || range.length===0){
+      toast("Selecione um trecho para transformar.", "warn");
+      return;
+    }
+    const text = quill.getText(range.index, range.length);
+    let out=text;
+    if(kind==="upper") out = text.toUpperCase();
+    if(kind==="lower") out = text.toLowerCase();
+    if(kind==="cap"){
+      out = text.toLowerCase().replace(/(^|\s|\n)([a-zà-ú])/g, (m, p1, p2)=> p1 + p2.toUpperCase());
+    }
+    quill.deleteText(range.index, range.length, "user");
+    quill.insertText(range.index, out, "user");
+    quill.setSelection(range.index, out.length, "user");
+  }
+
+  // ---------- UI Rendering ----------
+  function setEditMode(on){
+    editTemplateMode = !!on;
+    $("editDot").classList.toggle("on", editTemplateMode);
+    $("editLbl").textContent = editTemplateMode ? "Editando modelo" : "Editar modelo";
+    $("btnSaveTemplate").disabled = !(editTemplateMode && selectedId && !isFolder(selectedId));
+    $("sbHint").textContent = editTemplateMode
+      ? "Modo edição ativo: altere o modelo no editor e clique em SALVAR."
+      : "Selecione um modelo para usar no editor.";
+    state.editTemplateMode = editTemplateMode;
+    saveState();
+  }
+
+  function updateHeader(){
+    const {found} = selectedId ? findById(selectedId) : {found:null};
+    if(!found){
+      $("activeTitle").textContent = "Editor";
+      $("activeSub").textContent = "Sem modelo selecionado";
+      return;
+    }
+    if(found.type==="folder"){
+      $("activeTitle").textContent = found.name;
+      $("activeSub").textContent = "Pasta selecionada";
+    }else{
+      $("activeTitle").textContent = found.name;
+      $("activeSub").textContent = editTemplateMode ? "Editando MODELO" : "Modelo selecionado";
+    }
+  }
+
+  function shouldShow(node, q){
+    if(!q) return true;
+    const needle = q.toLowerCase();
+    const name = (node.name||"").toLowerCase();
+    if(name.includes(needle)) return true;
+    if(node.type==="folder"){
+      return (node.children||[]).some(ch => shouldShow(ch, q));
+    }
+    return false;
+  }
+
+  function renderTree(){
+    const q = safeText($("search").value);
+    const root = repo.root;
+    const tree = $("tree");
+    tree.innerHTML = "";
+
+    function renderNode(node, depth){
+      if(node.id !== "root" && !shouldShow(node, q)) return;
+      if(node.id !== "root"){
+        const div = document.createElement("div");
+        div.className = "node" + (node.id===selectedId ? " active" : "");
+        div.dataset.id = node.id;
+        div.style.marginLeft = (depth*12) + "px";
+
+        const icon = document.createElement("div");
+        icon.className = "icon";
+        icon.textContent = node.type==="folder" ? "📁" : "🧾";
+
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = node.name;
+
+        const badge = document.createElement("div");
+        badge.className = "badge";
+        badge.textContent = node.type==="folder" ? ((node.children||[]).length + "") : "modelo";
+
+        div.appendChild(icon);
+        div.appendChild(label);
+        div.appendChild(badge);
+
+        div.addEventListener("click", () => selectNode(node.id));
+        tree.appendChild(div);
+      }
+      if(node.type==="folder"){
+        (node.children||[]).forEach(ch => renderNode(ch, node.id==="root" ? 0 : depth+1));
+      }
+    }
+
+    renderNode(root, 0);
+    updateButtons();
+    updateHeader();
+  }
+
+  function updateButtons(){
+    const hasSelection = !!selectedId;
+    const sel = hasSelection ? findById(selectedId).found : null;
+    $("btnRename").disabled = !hasSelection;
+    $("btnDelete").disabled = !hasSelection;
+    $("btnSaveTemplate").disabled = !(editTemplateMode && sel && sel.type==="file");
+  }
+
+  function selectNode(id){
+    selectedId = id;
+    state.selectedId = selectedId;
+    saveState();
+    renderTree();
+
+    const {found} = findById(id);
+    if(found?.type==="file"){
+      if(!editTemplateMode){
+        // load template into editor, but user can freely edit; it won't overwrite template unless edit mode + save
+        setEditorFromTemplateContent(found.content || "");
+        toast("Modelo carregado no editor.", "good");
+      }else{
+        // load and make it clear it's template editing
+        setEditorFromTemplateContent(found.content || "");
+        toast("Editando modelo. Clique em SALVAR após ajustar.", "warn");
+      }
+    }
+  }
+
+  // ---------- Repo operations ----------
+  function promptName(title, placeholder){
+    const name = window.prompt(title, placeholder || "");
+    if(name===null) return null;
+    return safeText(name);
+  }
+
+  function ensureParentFolder(){
+    if(!selectedId) return repo.root;
+    const {found} = findById(selectedId);
+    if(!found) return repo.root;
+    if(found.type==="folder") return found;
+    const {parent} = findById(selectedId);
+    return parent?.type==="folder" ? parent : repo.root;
+  }
+
+  function addFolder(){
+    const name = promptName("Nome da pasta:", "Nova pasta");
+    if(!name) return;
+    const parent = ensureParentFolder();
+    parent.children = parent.children || [];
+    parent.children.push({ id: uid(), type:"folder", name, children:[] });
+    saveRepo(); renderTree();
+    toast("Pasta criada.", "good");
+  }
+
+  function addTemplate(){
+    const name = promptName("Nome do modelo:", "Novo modelo");
+    if(!name) return;
+    const parent = ensureParentFolder();
+    parent.children = parent.children || [];
+    const tpl = { id: uid(), type:"file", name, content: "TÍTULO DO EXAME\n\nRELATÓRIO:\n\n...\n\nIMPRESSÃO DIAGNÓSTICA:\n\n..." };
+    parent.children.push(tpl);
+    saveRepo(); renderTree();
+    toast("Modelo criado.", "good");
+  }
+
+  function renameNode(){
+    if(!selectedId) return;
+    const {found} = findById(selectedId);
+    if(!found) return;
+    const name = promptName("Novo nome:", found.name);
+    if(!name) return;
+    found.name = name;
+    saveRepo(); renderTree();
+    toast("Renomeado.", "good");
+    updateHeader();
+  }
+
+  function deleteNode(){
+    if(!selectedId) return;
+    const {found, parent} = findById(selectedId);
+    if(!found || !parent) return;
+    const ok = window.confirm(`Apagar "${found.name}"?`);
+    if(!ok) return;
+    parent.children = (parent.children||[]).filter(ch => ch.id !== found.id);
+    selectedId = null;
+    state.selectedId = null;
+    saveState();
+    saveRepo(); renderTree();
+    toast("Apagado.", "good");
+    updateHeader();
+  }
+
+  function saveTemplateFromEditor(){
+    if(!editTemplateMode){
+      toast("Ative 'Editar modelo' na sidebar para salvar no repositório.", "warn");
+      return;
+    }
+    if(!selectedId) return;
+    const {found} = findById(selectedId);
+    if(!found || found.type!=="file"){
+      toast("Selecione um modelo para salvar.", "warn");
+      return;
+    }
+    found.content = getEditorTextPlain();
+    saveRepo();
+    toast("Modelo salvo.", "good");
+    renderTree();
+  }
+
+  // ---------- Export / Reset ----------
+  function download(filename, content, mime="application/json"){
+    const blob = new Blob([content], {type:mime});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 800);
+  }
+  function exportRepo(){
+    const stamp = new Date().toISOString().slice(0,10);
+    download(`EZReport_repo_${stamp}.json`, JSON.stringify(repo, null, 2));
+    toast("Repo exportado (JSON).", "good");
+  }
+  function resetRepo(){
+    const ok = window.confirm("Isso vai apagar todo o repositório local. Continuar?");
+    if(!ok) return;
+    repo = defaultRepo();
+    selectedId = null;
+    state.selectedId = null;
+    saveState();
+    saveRepo();
+    renderTree();
+    toast("Repo zerado.", "warn");
+  }
+
+  // ---------- Prompt / ChatGPT ----------
+  function getSelectedTemplateText(){
+    if(!selectedId) return "";
+    const {found} = findById(selectedId);
+    if(found?.type==="file") return found.content || "";
+    return "";
+  }
+  function buildPrompt(dictationText=""){
+    const model = getSelectedTemplateText();
+    const dikt = safeText(dictationText) || "[sem ditado]";
+    const base = settings.promptTemplate || "";
+    return `${base}\n\n### MODELO\n${model}\n\n### DITADO\n${dikt}\n`;
+  }
+
+  async function copyPrompt(dictationText=""){
+    const p = buildPrompt(dictationText);
+    try{
+      await navigator.clipboard.writeText(p);
+      toast("Prompt copiado.", "good");
+    }catch(e){
+      // fallback
+      const ta=document.createElement("textarea");
+      ta.value=p;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      toast("Prompt copiado (fallback).", "good");
+    }
+  }
+
+  function openChatGPT(){
+    // Opens ChatGPT in a new tab; user may paste prompt
+    window.open("https://chat.openai.com/", "_blank");
+    toast("ChatGPT aberto. Cole o prompt na caixa de diálogo.", "good");
+  }
+
+  // ---------- Import response modal ----------
+  function openModal(id){ $(id).classList.add("show"); }
+  function closeModal(id){ $(id).classList.remove("show"); }
+  document.addEventListener("click", (e)=>{
+    const t=e.target;
+    if(t?.dataset?.close){
+      closeModal(t.dataset.close);
+    }
+  });
+
+  function importResponse(){
+    const val = $("importText").value || "";
+    if(!safeText(val)){
+      toast("Nada para importar.", "warn");
+      return;
+    }
+    setEditorPlainText(val);
+    closeModal("modalImport");
+    toast("Resposta importada para o editor.", "good");
+  }
+
+  // ---------- Dictation ----------
+  let recognition = null;
+  let isRecording = false;
+  let dictationBuffer = "";
+
+  function supportsSpeech(){
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+
+  function startDictation(){
+    if(!supportsSpeech()){
+      toast("Ditado não suportado neste navegador.", "bad");
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SR();
+    recognition.lang = "pt-BR";
+    recognition.interimResults = true;
+    recognition.continuous = true;
+
+    dictationBuffer = "";
+    isRecording = true;
+    $("btnDictation").textContent = "Parar ditado";
+    $("statusRight").textContent = "Gravando ditado...";
+    toast("Ditado iniciado.", "warn");
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      for(let i=event.resultIndex; i<event.results.length; i++){
+        const res = event.results[i];
+        const txt = res[0].transcript || "";
+        if(res.isFinal) dictationBuffer += (txt.trim() + " ");
+        else interim += txt;
+      }
+      $("activeSub").textContent = "Ditado: " + (dictationBuffer + interim).trim().slice(0, 80) + ( (dictationBuffer+interim).length>80 ? "..." : "" );
+    };
+    recognition.onerror = () => {
+      stopDictation(true);
+    };
+    recognition.onend = () => {
+      if(isRecording){
+        // some browsers end automatically; restart
+        try{ recognition.start(); }catch(e){}
+      }
+    };
+
+    try{ recognition.start(); }catch(e){
+      toast("Não consegui iniciar o ditado.", "bad");
+      isRecording=false;
+      $("btnDictation").textContent = "Ditado (API)";
+      $("statusRight").textContent = "Pronto.";
+    }
+  }
+
+  async function sendToAPI(prompt){
+    // Uses Responses API (may fail due to CORS in browser). Official endpoint:
+    // POST https://api.openai.com/v1/responses  Authorization: Bearer
+    const key = safeText(settings.apiKey);
+    const model = safeText(settings.apiModel) || "gpt-5";
+    if(!key){
+      toast("Sem chave da API configurada.", "warn");
+      return false;
+    }
+    try{
+      const resp = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + key
+        },
+        body: JSON.stringify({
+          model,
+          input: prompt
+        })
+      });
+      if(!resp.ok){
+        const t = await resp.text();
+        console.warn(t);
+        toast("API respondeu com erro (veja console).", "bad");
+        return false;
+      }
+      const data = await resp.json();
+      // Try to extract text in a robust-ish way
+      let out = "";
+      if(data?.output_text) out = data.output_text;
+      if(!out && Array.isArray(data?.output)){
+        for(const item of data.output){
+          const c = item?.content || [];
+          for(const part of c){
+            if(part?.type==="output_text" && part?.text) out += part.text;
+          }
+        }
+      }
+      out = safeText(out);
+      if(out){
+        setEditorPlainText(out);
+        toast("Resposta da API importada.", "good");
+        return true;
+      }else{
+        toast("API retornou, mas não consegui ler o texto.", "warn");
+        return false;
+      }
+    }catch(e){
+      console.warn(e);
+      toast("Falha ao chamar API (provável CORS em arquivo local).", "bad");
+      return false;
+    }
+  }
+
+  async function stopDictation(fromError=false){
+    if(!isRecording) return;
+    isRecording = false;
+    try{ recognition && recognition.stop(); }catch(e){}
+    recognition = null;
+
+    $("btnDictation").textContent = "Ditado (API)";
+    $("statusRight").textContent = "Processando ditado...";
+    const dikt = safeText(dictationBuffer);
+    if(!dikt){
+      $("statusRight").textContent = "Pronto.";
+      if(fromError) toast("Ditado interrompido.", "warn");
+      else toast("Ditado vazio.", "warn");
+      updateHeader();
+      return;
+    }
+
+    const prompt = buildPrompt(dikt);
+
+    if(settings.dictationMode === "copy"){
+      await copyPrompt(dikt);
+      $("statusRight").textContent = "Prompt copiado (ditado).";
+    }else if(settings.dictationMode === "chatgpt"){
+      await copyPrompt(dikt);
+      openChatGPT();
+      $("statusRight").textContent = "Prompt copiado e ChatGPT aberto.";
+    }else{
+      // api
+      const ok = await sendToAPI(prompt);
+      if(!ok){
+        // fallback: copy prompt
+        await copyPrompt(dikt);
+        $("statusRight").textContent = "API falhou; prompt copiado.";
+      }else{
+        $("statusRight").textContent = "Resposta recebida.";
+      }
+    }
+    updateHeader();
+  }
+
+  // ---------- Settings modal ----------
+  function openSettings(){
+    $("apiModel").value = settings.apiModel || "gpt-5";
+    $("apiKey").value = settings.apiKey || "";
+    $("dictationMode").value = settings.dictationMode || "copy";
+    $("promptTemplate").value = settings.promptTemplate || "";
+    openModal("modalSettings");
+  }
+  function saveSettingsFromModal(){
+    settings.apiModel = safeText($("apiModel").value) || "gpt-5";
+    settings.apiKey = $("apiKey").value || "";
+    settings.dictationMode = $("dictationMode").value || "copy";
+    settings.promptTemplate = $("promptTemplate").value || "";
+    saveSettings();
+    closeModal("modalSettings");
+    toast("Configurações salvas.", "good");
+  }
+
+  // ---------- Wiring ----------
+  $("btnNewFolder").addEventListener("click", addFolder);
+  $("btnNewTemplate").addEventListener("click", addTemplate);
+  $("btnRename").addEventListener("click", renameNode);
+  $("btnDelete").addEventListener("click", deleteNode);
+
+  $("toggleEditTemplate").addEventListener("click", () => setEditMode(!editTemplateMode));
+  $("btnSaveTemplate").addEventListener("click", saveTemplateFromEditor);
+
+  $("search").addEventListener("input", renderTree);
+
+
+  function transformDeltaText(delta, transformFn) {
+    const out = { ops: [] };
+    for (const op of (delta.ops || [])) {
+      if (typeof op.insert === "string") {
+        out.ops.push({ insert: transformFn(op.insert), attributes: op.attributes });
+      } else {
+        out.ops.push(op);
+      }
+    }
+    return out;
+  }
+
+  function applyTextTransform(transformFn) {
+    const range = quill.getSelection();
+    if (range && range.length > 0) {
+      const text = quill.getText(range.index, range.length);
+      const fmt = quill.getFormat(range.index, range.length);
+      quill.deleteText(range.index, range.length, "user");
+      quill.insertText(range.index, transformFn(text), fmt, "user");
+      quill.setSelection(range.index + range.length, 0, "user");
+    } else {
+      const delta = quill.getContents();
+      quill.setContents(transformDeltaText(delta, transformFn), "user");
+    }
+  }
+
+  function sentenceCasePT(s) {
+    let t = String(s).toLowerCase();
+    t = t.replace(/(^|[.!?]\s+|\n\s*)([a-zà-ÿ])/giu, (m, p1, p2) => p1 + p2.toUpperCase());
+    return t;
+  }
+
+  $("btnCopyEditor").addEventListener("click", copyAllToClipboard);
+
+  $("btnCopyPrompt").addEventListener("click", async () => { await copyPrompt(""); });
+  $("btnOpenChatGPT").addEventListener("click", openChatGPT);
+
+    $("btnDoImport").addEventListener("click", importResponse);
+
+  $("btnSettings").addEventListener("click", openSettings);
+  $("btnSaveSettings").addEventListener("click", saveSettingsFromModal);
+
+  $("btnExportRepo").addEventListener("click", exportRepo);
+  $("btnResetRepo").addEventListener("click", resetRepo);
+
+  $("btnDictation").addEventListener("click", () => {
+    if(!isRecording) startDictation();
+    else stopDictation(false);
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    const isMac = navigator.platform.toUpperCase().includes("MAC");
+    const mod = isMac ? e.metaKey : e.ctrlKey;
+    if(mod && e.key.toLowerCase()==="s"){
+      e.preventDefault();
+      if(editTemplateMode) saveTemplateFromEditor();
+      else toast("Dica: ative 'Editar modelo' para salvar no repositório.", "warn");
+    }
+    if(mod && e.shiftKey && e.key.toLowerCase()==="c"){
+      e.preventDefault();
+      copyAllToClipboard();
+    }
+  });
+
+  // Init
+  setEditMode(editTemplateMode);
+  renderTree();
+
+  // If there is a selected file, load it (not as edit-mode side effect)
+  if(selectedId){
+    const {found} = findById(selectedId);
+    if(found?.type==="file") setEditorFromTemplateContent(found.content || "");
+  }
+
+})();
+</script>
+</body>
+</html>
