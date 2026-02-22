@@ -511,6 +511,67 @@
 </head>
 
 <body>
+  <!-- LOGIN SCREEN -->
+<div id="loginScreen" style="
+position: fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:#0f172a;
+display:flex;
+align-items:center;
+justify-content:center;
+z-index:9999;
+font-family:Arial, sans-serif;
+">
+
+<div style="
+background:#1e293b;
+padding:40px;
+border-radius:12px;
+width:320px;
+box-shadow:0 0 30px rgba(0,0,0,0.4);
+color:white;
+">
+
+<h2 style="margin-bottom:20px;text-align:center;">EZReport Login</h2>
+
+<input id="username" placeholder="Usuário" style="
+width:100%;
+padding:10px;
+margin-bottom:15px;
+border-radius:6px;
+border:none;
+">
+
+<input id="password" type="password" placeholder="Senha" style="
+width:100%;
+padding:10px;
+margin-bottom:15px;
+border-radius:6px;
+border:none;
+">
+
+<button onclick="login()" style="
+width:100%;
+padding:10px;
+background:#3b82f6;
+border:none;
+border-radius:6px;
+color:white;
+font-weight:bold;
+cursor:pointer;
+">
+Entrar
+</button>
+
+<p id="loginError" style="color:#f87171;margin-top:15px;text-align:center;display:none;">
+Usuário ou senha incorretos
+</p>
+
+</div>
+</div>
 <div class="app">
   <aside class="sidebar">
     <div class="sb-top">
@@ -1431,6 +1492,28 @@ const toolbarOptions = [
   }
 
 })();
+</script>
+  <script>
+const validUser = "admin";
+const validPass = "ezreportuser1";
+
+function login() {
+    const user = document.getElementById("username").value;
+    const pass = document.getElementById("password").value;
+
+    if (user === validUser && pass === validPass) {
+        localStorage.setItem("ezreportAuth", "true");
+        document.getElementById("loginScreen").style.display = "none";
+    } else {
+        document.getElementById("loginError").style.display = "block";
+    }
+}
+
+window.onload = function() {
+    if (localStorage.getItem("ezreportAuth") === "true") {
+        document.getElementById("loginScreen").style.display = "none";
+    }
+}
 </script>
 </body>
 </html>
